@@ -90,9 +90,10 @@ namespace BookStoreApp.Data.Repositories
                 SELECT Id, ISBN, Title, Author, Publisher, MRP, PublisherCost, 
                        DefaultDiscountPercent, ProfitTarget, StockLevel, ReorderPoint, 
                        CreatedAt, UpdatedAt
-                FROM Products
-                WHERE StockLevel <= ReorderPoint
-                ORDER BY StockLevel ASC";
+                                FROM Products
+                                WHERE StockLevel <= ReorderPoint
+                                    AND IsActive = 1
+                                ORDER BY StockLevel ASC";
 
             var products = new List<Product>();
             using (var reader = _context.ExecuteReader(sql, Array.Empty<SQLiteParameter>()))
@@ -111,6 +112,7 @@ namespace BookStoreApp.Data.Repositories
                        DefaultDiscountPercent, ProfitTarget, StockLevel, ReorderPoint, 
                        CreatedAt, UpdatedAt
                 FROM Products
+                WHERE IsActive = 1
                 ORDER BY Title ASC";
 
             var products = new List<Product>();
@@ -189,6 +191,23 @@ namespace BookStoreApp.Data.Repositories
             _context.ExecuteNonQuery(sql, parameters);
         }
 
+        public void Delete(int id)
+        {
+            const string sql = @"
+                UPDATE Products
+                SET IsActive = 0,
+                    UpdatedAt = @UpdatedAt
+                WHERE Id = @Id";
+
+            var parameters = new[]
+            {
+                new SQLiteParameter("@Id", id),
+                new SQLiteParameter("@UpdatedAt", DateTime.UtcNow)
+            };
+
+            _context.ExecuteNonQuery(sql, parameters);
+        }
+
         private Product MapToProduct(IDataRecord record)
         {
             return new Product
@@ -222,5 +241,6 @@ namespace BookStoreApp.Data.Repositories
         List<Product> GetAll();
         int Create(Product product);
         void Update(Product product);
+        void Delete(int id);
     }
 }
