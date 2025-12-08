@@ -21,7 +21,7 @@ namespace BookStoreApp.Data.Repositories
             _context = context ?? throw new ArgumentNullException(nameof(context));
         }
 
-        public Product GetById(int id)
+        public Product? GetById(int id)
         {
             const string sql = @"
                 SELECT Id, ISBN, Title, Author, Publisher, MRP, PublisherCost, 
@@ -30,7 +30,7 @@ namespace BookStoreApp.Data.Repositories
                 FROM Products
                 WHERE Id = @Id";
 
-            var parameters = new[] { new { Name = "@Id", Value = id } };
+            var parameters = new[] { new SQLiteParameter("@Id", id) };
             using (var reader = _context.ExecuteReader(sql, parameters))
             {
                 if (reader.Read())
@@ -40,7 +40,7 @@ namespace BookStoreApp.Data.Repositories
             return null;
         }
 
-        public Product GetByISBN(string isbn)
+        public Product? GetByISBN(string isbn)
         {
             const string sql = @"
                 SELECT Id, ISBN, Title, Author, Publisher, MRP, PublisherCost, 
@@ -49,7 +49,7 @@ namespace BookStoreApp.Data.Repositories
                 FROM Products
                 WHERE ISBN = @ISBN";
 
-            var parameters = new[] { new { Name = "@ISBN", Value = isbn } };
+            var parameters = new[] { new SQLiteParameter("@ISBN", isbn ?? string.Empty) };
             using (var reader = _context.ExecuteReader(sql, parameters))
             {
                 if (reader.Read())
@@ -72,7 +72,7 @@ namespace BookStoreApp.Data.Repositories
                 LIMIT 100";
 
             var searchPattern = $"%{searchTerm}%";
-            var parameters = new[] { new { Name = "@SearchTerm", Value = searchPattern } };
+            var parameters = new[] { new SQLiteParameter("@SearchTerm", searchPattern) };
 
             var products = new List<Product>();
             using (var reader = _context.ExecuteReader(sql, parameters))
@@ -95,7 +95,7 @@ namespace BookStoreApp.Data.Repositories
                 ORDER BY StockLevel ASC";
 
             var products = new List<Product>();
-            using (var reader = _context.ExecuteReader(sql, null))
+            using (var reader = _context.ExecuteReader(sql, Array.Empty<SQLiteParameter>()))
             {
                 while (reader.Read())
                     products.Add(MapToProduct(reader));
@@ -114,7 +114,7 @@ namespace BookStoreApp.Data.Repositories
                 ORDER BY Title ASC";
 
             var products = new List<Product>();
-            using (var reader = _context.ExecuteReader(sql, null))
+            using (var reader = _context.ExecuteReader(sql, Array.Empty<SQLiteParameter>()))
             {
                 while (reader.Read())
                     products.Add(MapToProduct(reader));
@@ -137,18 +137,18 @@ namespace BookStoreApp.Data.Repositories
 
             var parameters = new[]
             {
-                new { Name = "@ISBN", Value = (object)product.ISBN ?? DBNull.Value },
-                new { Name = "@Title", Value = (object)product.Title ?? DBNull.Value },
-                new { Name = "@Author", Value = (object)product.Author ?? DBNull.Value },
-                new { Name = "@Publisher", Value = (object)product.Publisher ?? DBNull.Value },
-                new { Name = "@MRP", Value = product.MRP },
-                new { Name = "@PublisherCost", Value = product.PublisherCost },
-                new { Name = "@DefaultDiscountPercent", Value = product.DefaultDiscountPercent },
-                new { Name = "@ProfitTarget", Value = (object)product.ProfitTarget ?? DBNull.Value },
-                new { Name = "@StockLevel", Value = product.StockLevel },
-                new { Name = "@ReorderPoint", Value = product.ReorderPoint },
-                new { Name = "@CreatedAt", Value = DateTime.Now },
-                new { Name = "@UpdatedAt", Value = DateTime.Now }
+                new SQLiteParameter("@ISBN", product.ISBN ?? string.Empty),
+                new SQLiteParameter("@Title", product.Title ?? string.Empty),
+                new SQLiteParameter("@Author", product.Author ?? string.Empty),
+                new SQLiteParameter("@Publisher", product.Publisher ?? string.Empty),
+                new SQLiteParameter("@MRP", product.MRP),
+                new SQLiteParameter("@PublisherCost", product.PublisherCost),
+                new SQLiteParameter("@DefaultDiscountPercent", product.DefaultDiscountPercent),
+                new SQLiteParameter("@ProfitTarget", product.ProfitTarget.HasValue ? (object)product.ProfitTarget.Value : DBNull.Value),
+                new SQLiteParameter("@StockLevel", product.StockLevel),
+                new SQLiteParameter("@ReorderPoint", product.ReorderPoint),
+                new SQLiteParameter("@CreatedAt", DateTime.Now),
+                new SQLiteParameter("@UpdatedAt", DateTime.Now)
             };
 
             var result = _context.ExecuteScalar(sql, parameters);
@@ -173,17 +173,17 @@ namespace BookStoreApp.Data.Repositories
 
             var parameters = new[]
             {
-                new { Name = "@Id", Value = product.Id },
-                new { Name = "@Title", Value = (object)product.Title ?? DBNull.Value },
-                new { Name = "@Author", Value = (object)product.Author ?? DBNull.Value },
-                new { Name = "@Publisher", Value = (object)product.Publisher ?? DBNull.Value },
-                new { Name = "@MRP", Value = product.MRP },
-                new { Name = "@PublisherCost", Value = product.PublisherCost },
-                new { Name = "@DefaultDiscountPercent", Value = product.DefaultDiscountPercent },
-                new { Name = "@ProfitTarget", Value = (object)product.ProfitTarget ?? DBNull.Value },
-                new { Name = "@StockLevel", Value = product.StockLevel },
-                new { Name = "@ReorderPoint", Value = product.ReorderPoint },
-                new { Name = "@UpdatedAt", Value = DateTime.Now }
+                new SQLiteParameter("@Id", product.Id),
+                new SQLiteParameter("@Title", product.Title ?? string.Empty),
+                new SQLiteParameter("@Author", product.Author ?? string.Empty),
+                new SQLiteParameter("@Publisher", product.Publisher ?? string.Empty),
+                new SQLiteParameter("@MRP", product.MRP),
+                new SQLiteParameter("@PublisherCost", product.PublisherCost),
+                new SQLiteParameter("@DefaultDiscountPercent", product.DefaultDiscountPercent),
+                new SQLiteParameter("@ProfitTarget", product.ProfitTarget.HasValue ? (object)product.ProfitTarget.Value : DBNull.Value),
+                new SQLiteParameter("@StockLevel", product.StockLevel),
+                new SQLiteParameter("@ReorderPoint", product.ReorderPoint),
+                new SQLiteParameter("@UpdatedAt", DateTime.Now)
             };
 
             _context.ExecuteNonQuery(sql, parameters);
@@ -194,10 +194,10 @@ namespace BookStoreApp.Data.Repositories
             return new Product
             {
                 Id = record.GetInt32(0),
-                ISBN = record.IsDBNull(1) ? null : record.GetString(1),
-                Title = record.IsDBNull(2) ? null : record.GetString(2),
-                Author = record.IsDBNull(3) ? null : record.GetString(3),
-                Publisher = record.IsDBNull(4) ? null : record.GetString(4),
+                ISBN = record.IsDBNull(1) ? string.Empty : record.GetString(1),
+                Title = record.IsDBNull(2) ? string.Empty : record.GetString(2),
+                Author = record.IsDBNull(3) ? string.Empty : record.GetString(3),
+                Publisher = record.IsDBNull(4) ? string.Empty : record.GetString(4),
                 MRP = record.GetDecimal(5),
                 PublisherCost = record.GetDecimal(6),
                 DefaultDiscountPercent = record.GetDecimal(7),
@@ -215,8 +215,8 @@ namespace BookStoreApp.Data.Repositories
     /// </summary>
     public interface IProductRepository
     {
-        Product GetById(int id);
-        Product GetByISBN(string isbn);
+        Product? GetById(int id);
+        Product? GetByISBN(string isbn);
         List<Product> Search(string searchTerm);
         List<Product> GetLowStock();
         List<Product> GetAll();
