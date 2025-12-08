@@ -1,0 +1,37 @@
+<!-- BookStore POS System Visual Studio Solution -->
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+  
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Supabase Integration -->
+    <PackageReference Include="Supabase.csharp" Version="0.8.6" />
+    <PackageReference Include="Postgrest.csharp" Version="1.0.0" />
+    
+    <!-- Database -->
+    <PackageReference Include="System.Data.SQLite" Version="1.0.120" />
+    <PackageReference Include="EntityFrameworkCore.SQLite" Version="7.0.14" />
+    
+    <!-- JSON & Serialization -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    
+    <!-- Logging -->
+    <PackageReference Include="NLog" Version="5.2.5" />
+    
+    <!-- Password Hashing -->
+    <PackageReference Include="BCrypt.Net-Core" Version="1.6.0" />
+    
+    <!-- HTTP Client -->
+    <PackageReference Include="HttpClientFactory" Version="1.0.0" />
+    
+    <!-- Validation -->
+    <PackageReference Include="FluentValidation" Version="11.8.0" />
+  </ItemGroup>
+
+</Project>

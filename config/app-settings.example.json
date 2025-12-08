@@ -1,0 +1,26 @@
+{
+  "AppSettings": {
+    "AppName": "BookStore POS System",
+    "Version": "1.0.0-MVP"
+  },
+  "Database": {
+    "LocalDbPath": "./local.db",
+    "InitialCatalog": "bookstore_local"
+  },
+  "Supabase": {
+    "Url": "https://your-project.supabase.co",
+    "ApiKey": "your-anon-key",
+    "ServiceRoleKey": "your-service-role-key"
+  },
+  "ProfitSettings": {
+    "GlobalProfitTargetPercent": 10.0,
+    "ManagerMaxDiscountOverridePercent": 5.0
+  },
+  "Session": {
+    "TimeoutMinutes": 30
+  },
+  "Logging": {
+    "LogLevel": "Information",
+    "LogFilePath": "./Logs/"
+  }
+}
