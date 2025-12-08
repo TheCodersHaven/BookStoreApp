@@ -155,10 +155,21 @@ public partial class LoginForm : Form
             lblStatus.Text = "✓ Login successful!";
             lblStatus.ForeColor = Color.Green;
 
-            // TODO: Open main dashboard based on user role
-            MessageBox.Show($"Welcome {result.User.Username} ({result.User.Role})!\\n\\nMain dashboard coming soon.", "Login Success");
-            
-            // For now, just close login form
+            // Open Order Entry Form (main feature)
+            var orderForm = new OrderEntryForm(
+                _dbContext,
+                new ProductRepository(_dbContext),
+                new OrderRepository(_dbContext),
+                new ProfitCalculationService(10),  // Global profit target
+                new OrderService(
+                    new OrderRepository(_dbContext),
+                    new ProductRepository(_dbContext),
+                    new ProfitCalculationService(10),
+                    _authService),
+                _authService);
+
+            this.Hide();
+            orderForm.ShowDialog();
             this.Close();
         }
         else
