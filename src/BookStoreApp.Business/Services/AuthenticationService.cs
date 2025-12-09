@@ -174,16 +174,8 @@ public enum Permission
     ViewAuditLog = 64,
     DeleteOrder = 128,
     ViewAllSales = 256
+    ,
+    ViewOwnSales = 512
 }
 
-/// <summary>
-/// User repository interface for data access
-/// </summary>
-public interface IUserRepository
-{
-    User? GetByUsername(string username);
-    User? GetById(int id);
-    void Update(User user);
-    void Create(User user);
-    List<User> GetAll();
-}
+// IUserRepository is now defined in BookStoreApp.Models.IUserRepository and implemented by the Data project.

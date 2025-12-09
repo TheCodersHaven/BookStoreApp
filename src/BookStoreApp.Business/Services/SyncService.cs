@@ -197,7 +197,7 @@ namespace BookStoreApp.Business.Services
                 LIMIT 1000"; // Batch limit to avoid overwhelming the server
 
             var syncItems = new List<SyncLog>();
-            using (var reader = _context.ExecuteReader(sql, System.Array.Empty<System.Data.SQLite.SQLiteParameter>()))
+            using (var reader = _context.ExecuteReader(sql, System.Array.Empty<Microsoft.Data.Sqlite.SqliteParameter>()))
             {
                 while (reader.Read())
                 {
@@ -228,7 +228,7 @@ namespace BookStoreApp.Business.Services
 
             foreach (var item in syncItems)
             {
-                var parameters = new[] { new System.Data.SQLite.SQLiteParameter("@Id", item.Id) };
+                var parameters = new[] { new Microsoft.Data.Sqlite.SqliteParameter("@Id", item.Id) };
                 _context.ExecuteNonQuery(sql, parameters);
             }
         }

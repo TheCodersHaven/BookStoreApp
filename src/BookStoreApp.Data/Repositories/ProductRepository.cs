@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Data;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using BookStoreApp.Models;
 using BookStoreApp.Data.Context;
 
@@ -23,14 +23,14 @@ namespace BookStoreApp.Data.Repositories
 
         public Product? GetById(int id)
         {
-            const string sql = @"
-                SELECT Id, ISBN, Title, Author, Publisher, MRP, PublisherCost, 
-                       DefaultDiscountPercent, ProfitTarget, StockLevel, ReorderPoint, 
-                       CreatedAt, UpdatedAt
-                FROM Products
-                WHERE Id = @Id";
+                 const string sql = @"
+                  SELECT id AS Id, isbn AS ISBN, title AS Title, author AS Author, publisher AS Publisher, mrp AS MRP, publisher_cost AS PublisherCost, 
+                      default_discount_percent AS DefaultDiscountPercent, profit_target AS ProfitTarget, stock_level AS StockLevel, reorder_point AS ReorderPoint, 
+                      created_at AS CreatedAt, updated_at AS UpdatedAt
+                  FROM products
+                  WHERE id = @Id";
 
-            var parameters = new[] { new SQLiteParameter("@Id", id) };
+            var parameters = new[] { new SqliteParameter("@Id", id) };
             using (var reader = _context.ExecuteReader(sql, parameters))
             {
                 if (reader.Read())
@@ -42,14 +42,14 @@ namespace BookStoreApp.Data.Repositories
 
         public Product? GetByISBN(string isbn)
         {
-            const string sql = @"
-                SELECT Id, ISBN, Title, Author, Publisher, MRP, PublisherCost, 
-                       DefaultDiscountPercent, ProfitTarget, StockLevel, ReorderPoint, 
-                       CreatedAt, UpdatedAt
-                FROM Products
-                WHERE ISBN = @ISBN";
+                 const string sql = @"
+                  SELECT id AS Id, isbn AS ISBN, title AS Title, author AS Author, publisher AS Publisher, mrp AS MRP, publisher_cost AS PublisherCost, 
+                      default_discount_percent AS DefaultDiscountPercent, profit_target AS ProfitTarget, stock_level AS StockLevel, reorder_point AS ReorderPoint, 
+                      created_at AS CreatedAt, updated_at AS UpdatedAt
+                  FROM products
+                  WHERE isbn = @ISBN";
 
-            var parameters = new[] { new SQLiteParameter("@ISBN", isbn ?? string.Empty) };
+            var parameters = new[] { new SqliteParameter("@ISBN", isbn ?? string.Empty) };
             using (var reader = _context.ExecuteReader(sql, parameters))
             {
                 if (reader.Read())
@@ -61,42 +61,87 @@ namespace BookStoreApp.Data.Repositories
 
         public List<Product> Search(string searchTerm)
         {
-            const string sql = @"
-                SELECT Id, ISBN, Title, Author, Publisher, MRP, PublisherCost, 
-                       DefaultDiscountPercent, ProfitTarget, StockLevel, ReorderPoint, 
-                       CreatedAt, UpdatedAt
-                FROM Products
-                WHERE Title LIKE @SearchTerm 
-                   OR Author LIKE @SearchTerm 
-                   OR ISBN LIKE @SearchTerm
-                LIMIT 100";
+            return Search(searchTerm, null, null);
+        }
 
-            var searchPattern = $"%{searchTerm}%";
-            var parameters = new[] { new SQLiteParameter("@SearchTerm", searchPattern) };
+        public List<Product> Search(string searchTerm, string? category, string? subcategory)
+        {
+            var results = new List<Product>();
+            var conn = _context.GetConnection();
 
-            var products = new List<Product>();
-            using (var reader = _context.ExecuteReader(sql, parameters))
+            bool hasCategory = ColumnExists(conn, "products", "category");
+            bool hasSubcategory = ColumnExists(conn, "products", "subcategory");
+
+            using var cmd = conn.CreateCommand();
+            var sb = new System.Text.StringBuilder();
+            sb.Append(@"SELECT id AS Id, isbn AS ISBN, title AS Title, author AS Author, publisher AS Publisher, mrp AS MRP, publisher_cost AS PublisherCost, ");
+            sb.Append(@" default_discount_percent AS DefaultDiscountPercent, profit_target AS ProfitTarget, stock_level AS StockLevel, reorder_point AS ReorderPoint, ");
+            sb.Append(@" created_at AS CreatedAt, updated_at AS UpdatedAt FROM products WHERE 1=1");
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
             {
-                while (reader.Read())
-                    products.Add(MapToProduct(reader));
+                sb.Append(" AND (title LIKE @term OR author LIKE @term OR isbn LIKE @term OR publisher LIKE @term)");
+                cmd.Parameters.Add(new SqliteParameter("@term", "%" + searchTerm + "%"));
             }
 
-            return products;
+            if (!string.IsNullOrWhiteSpace(category) && hasCategory)
+            {
+                sb.Append(" AND category = @category");
+                cmd.Parameters.Add(new SqliteParameter("@category", category));
+            }
+
+            if (!string.IsNullOrWhiteSpace(subcategory) && hasSubcategory)
+            {
+                sb.Append(" AND subcategory = @subcategory");
+                cmd.Parameters.Add(new SqliteParameter("@subcategory", subcategory));
+            }
+
+            sb.Append(" LIMIT 200");
+            cmd.CommandText = sb.ToString();
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                results.Add(MapToProduct(reader));
+            }
+
+            return results;
+        }
+
+        private bool ColumnExists(SqliteConnection conn, string tableName, string columnName)
+        {
+            try
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"PRAGMA table_info({tableName});";
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    var col = reader.IsDBNull(1) ? string.Empty : reader.GetString(1);
+                    if (string.Equals(col, columnName, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+            }
+            catch
+            {
+                // ignore and assume column missing
+            }
+            return false;
         }
 
         public List<Product> GetLowStock()
         {
             const string sql = @"
-                SELECT Id, ISBN, Title, Author, Publisher, MRP, PublisherCost, 
-                       DefaultDiscountPercent, ProfitTarget, StockLevel, ReorderPoint, 
-                       CreatedAt, UpdatedAt
-                                FROM Products
-                                WHERE StockLevel <= ReorderPoint
-                                    AND IsActive = 1
-                                ORDER BY StockLevel ASC";
+                SELECT id AS Id, isbn AS ISBN, title AS Title, author AS Author, publisher AS Publisher, mrp AS MRP, publisher_cost AS PublisherCost, 
+                       default_discount_percent AS DefaultDiscountPercent, profit_target AS ProfitTarget, stock_level AS StockLevel, reorder_point AS ReorderPoint, 
+                       created_at AS CreatedAt, updated_at AS UpdatedAt
+                FROM products
+                WHERE stock_level <= reorder_point
+                    AND is_active = 1
+                ORDER BY stock_level ASC";
 
             var products = new List<Product>();
-            using (var reader = _context.ExecuteReader(sql, Array.Empty<SQLiteParameter>()))
+            using (var reader = _context.ExecuteReader(sql, Array.Empty<SqliteParameter>()))
             {
                 while (reader.Read())
                     products.Add(MapToProduct(reader));
@@ -107,16 +152,16 @@ namespace BookStoreApp.Data.Repositories
 
         public List<Product> GetAll()
         {
-            const string sql = @"
-                SELECT Id, ISBN, Title, Author, Publisher, MRP, PublisherCost, 
-                       DefaultDiscountPercent, ProfitTarget, StockLevel, ReorderPoint, 
-                       CreatedAt, UpdatedAt
-                FROM Products
-                WHERE IsActive = 1
-                ORDER BY Title ASC";
+                 const string sql = @"
+                  SELECT id AS Id, isbn AS ISBN, title AS Title, author AS Author, publisher AS Publisher, mrp AS MRP, publisher_cost AS PublisherCost, 
+                      default_discount_percent AS DefaultDiscountPercent, profit_target AS ProfitTarget, stock_level AS StockLevel, reorder_point AS ReorderPoint, 
+                      created_at AS CreatedAt, updated_at AS UpdatedAt
+                  FROM products
+                  WHERE is_active = 1
+                  ORDER BY title ASC";
 
             var products = new List<Product>();
-            using (var reader = _context.ExecuteReader(sql, Array.Empty<SQLiteParameter>()))
+            using (var reader = _context.ExecuteReader(sql, Array.Empty<SqliteParameter>()))
             {
                 while (reader.Read())
                     products.Add(MapToProduct(reader));
@@ -128,9 +173,9 @@ namespace BookStoreApp.Data.Repositories
         public int Create(Product product)
         {
             const string sql = @"
-                INSERT INTO Products 
-                (ISBN, Title, Author, Publisher, MRP, PublisherCost, 
-                 DefaultDiscountPercent, ProfitTarget, StockLevel, ReorderPoint, CreatedAt, UpdatedAt)
+                INSERT INTO products 
+                (isbn, title, author, publisher, mrp, publisher_cost, 
+                 default_discount_percent, profit_target, stock_level, reorder_point, created_at, updated_at)
                 VALUES 
                 (@ISBN, @Title, @Author, @Publisher, @MRP, @PublisherCost, 
                  @DefaultDiscountPercent, @ProfitTarget, @StockLevel, @ReorderPoint, @CreatedAt, @UpdatedAt);
@@ -139,18 +184,18 @@ namespace BookStoreApp.Data.Repositories
 
             var parameters = new[]
             {
-                new SQLiteParameter("@ISBN", product.ISBN ?? string.Empty),
-                new SQLiteParameter("@Title", product.Title ?? string.Empty),
-                new SQLiteParameter("@Author", product.Author ?? string.Empty),
-                new SQLiteParameter("@Publisher", product.Publisher ?? string.Empty),
-                new SQLiteParameter("@MRP", product.MRP),
-                new SQLiteParameter("@PublisherCost", product.PublisherCost),
-                new SQLiteParameter("@DefaultDiscountPercent", product.DefaultDiscountPercent),
-                new SQLiteParameter("@ProfitTarget", product.ProfitTarget.HasValue ? (object)product.ProfitTarget.Value : DBNull.Value),
-                new SQLiteParameter("@StockLevel", product.StockLevel),
-                new SQLiteParameter("@ReorderPoint", product.ReorderPoint),
-                new SQLiteParameter("@CreatedAt", DateTime.Now),
-                new SQLiteParameter("@UpdatedAt", DateTime.Now)
+                new SqliteParameter("@ISBN", product.ISBN ?? string.Empty),
+                new SqliteParameter("@Title", product.Title ?? string.Empty),
+                new SqliteParameter("@Author", product.Author ?? string.Empty),
+                new SqliteParameter("@Publisher", product.Publisher ?? string.Empty),
+                new SqliteParameter("@MRP", product.MRP),
+                new SqliteParameter("@PublisherCost", product.PublisherCost),
+                new SqliteParameter("@DefaultDiscountPercent", product.DefaultDiscountPercent),
+                new SqliteParameter("@ProfitTarget", product.ProfitTarget.HasValue ? (object)product.ProfitTarget.Value : DBNull.Value),
+                new SqliteParameter("@StockLevel", product.StockLevel),
+                new SqliteParameter("@ReorderPoint", product.ReorderPoint),
+                new SqliteParameter("@CreatedAt", DateTime.Now),
+                new SqliteParameter("@UpdatedAt", DateTime.Now)
             };
 
             var result = _context.ExecuteScalar(sql, parameters);
@@ -160,32 +205,32 @@ namespace BookStoreApp.Data.Repositories
         public void Update(Product product)
         {
             const string sql = @"
-                UPDATE Products
-                SET Title = @Title,
-                    Author = @Author,
-                    Publisher = @Publisher,
-                    MRP = @MRP,
-                    PublisherCost = @PublisherCost,
-                    DefaultDiscountPercent = @DefaultDiscountPercent,
-                    ProfitTarget = @ProfitTarget,
-                    StockLevel = @StockLevel,
-                    ReorderPoint = @ReorderPoint,
-                    UpdatedAt = @UpdatedAt
-                WHERE Id = @Id";
+                UPDATE products
+                SET title = @Title,
+                    author = @Author,
+                    publisher = @Publisher,
+                    mrp = @MRP,
+                    publisher_cost = @PublisherCost,
+                    default_discount_percent = @DefaultDiscountPercent,
+                    profit_target = @ProfitTarget,
+                    stock_level = @StockLevel,
+                    reorder_point = @ReorderPoint,
+                    updated_at = @UpdatedAt
+                WHERE id = @Id";
 
             var parameters = new[]
             {
-                new SQLiteParameter("@Id", product.Id),
-                new SQLiteParameter("@Title", product.Title ?? string.Empty),
-                new SQLiteParameter("@Author", product.Author ?? string.Empty),
-                new SQLiteParameter("@Publisher", product.Publisher ?? string.Empty),
-                new SQLiteParameter("@MRP", product.MRP),
-                new SQLiteParameter("@PublisherCost", product.PublisherCost),
-                new SQLiteParameter("@DefaultDiscountPercent", product.DefaultDiscountPercent),
-                new SQLiteParameter("@ProfitTarget", product.ProfitTarget.HasValue ? (object)product.ProfitTarget.Value : DBNull.Value),
-                new SQLiteParameter("@StockLevel", product.StockLevel),
-                new SQLiteParameter("@ReorderPoint", product.ReorderPoint),
-                new SQLiteParameter("@UpdatedAt", DateTime.Now)
+                new SqliteParameter("@Id", product.Id),
+                new SqliteParameter("@Title", product.Title ?? string.Empty),
+                new SqliteParameter("@Author", product.Author ?? string.Empty),
+                new SqliteParameter("@Publisher", product.Publisher ?? string.Empty),
+                new SqliteParameter("@MRP", product.MRP),
+                new SqliteParameter("@PublisherCost", product.PublisherCost),
+                new SqliteParameter("@DefaultDiscountPercent", product.DefaultDiscountPercent),
+                new SqliteParameter("@ProfitTarget", product.ProfitTarget.HasValue ? (object)product.ProfitTarget.Value : DBNull.Value),
+                new SqliteParameter("@StockLevel", product.StockLevel),
+                new SqliteParameter("@ReorderPoint", product.ReorderPoint),
+                new SqliteParameter("@UpdatedAt", DateTime.Now)
             };
 
             _context.ExecuteNonQuery(sql, parameters);
@@ -201,8 +246,8 @@ namespace BookStoreApp.Data.Repositories
 
             var parameters = new[]
             {
-                new SQLiteParameter("@Id", id),
-                new SQLiteParameter("@UpdatedAt", DateTime.UtcNow)
+                new SqliteParameter("@Id", id),
+                new SqliteParameter("@UpdatedAt", DateTime.UtcNow)
             };
 
             _context.ExecuteNonQuery(sql, parameters);
@@ -237,6 +282,7 @@ namespace BookStoreApp.Data.Repositories
         Product? GetById(int id);
         Product? GetByISBN(string isbn);
         List<Product> Search(string searchTerm);
+        List<Product> Search(string searchTerm, string? category, string? subcategory);
         List<Product> GetLowStock();
         List<Product> GetAll();
         int Create(Product product);

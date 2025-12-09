@@ -9,12 +9,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../BookStoreApp.Models/BookStoreApp.Models.csproj" />
-    <ProjectReference Include="../BookStoreApp.Business/BookStoreApp.Business.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Database -->
-    <PackageReference Include="System.Data.SQLite" Version="1.0.120" />
+    <!-- Database - using Microsoft.Data.Sqlite instead of System.Data.SQLite -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.0" />
     
     <!-- JSON & Serialization -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

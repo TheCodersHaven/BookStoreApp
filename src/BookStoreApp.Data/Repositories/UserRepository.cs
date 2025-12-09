@@ -1,7 +1,7 @@
 using BookStoreApp.Models;
 using BookStoreApp.Data.Context;
 using System.Data;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 
 namespace BookStoreApp.Data.Repositories;
 
@@ -25,7 +25,7 @@ public class UserRepository : IUserRepository
             FROM users 
             WHERE username = @username";
 
-        var parameters = new[] { new SQLiteParameter("@username", username) };
+        var parameters = new[] { new SqliteParameter("@username", username) };
 
         using var reader = _context.ExecuteReader(sql, parameters);
         if (reader.Read())
@@ -44,7 +44,7 @@ public class UserRepository : IUserRepository
             FROM users 
             WHERE id = @id";
 
-        var parameters = new[] { new SQLiteParameter("@id", id) };
+        var parameters = new[] { new SqliteParameter("@id", id) };
 
         using var reader = _context.ExecuteReader(sql, parameters);
         if (reader.Read())
@@ -55,26 +55,25 @@ public class UserRepository : IUserRepository
         return null;
     }
 
-    public int Create(User user)
+    public void Create(User user)
     {
         const string sql = @"
             INSERT INTO users (username, email, password_hash, role, is_active, created_at, updated_at)
             VALUES (@username, @email, @password_hash, @role, @is_active, @created_at, @updated_at);
-            SELECT last_insert_rowid();";
+            ";
 
         var parameters = new[]
         {
-            new SQLiteParameter("@username", user.Username),
-            new SQLiteParameter("@email", user.Email),
-            new SQLiteParameter("@password_hash", user.PasswordHash),
-            new SQLiteParameter("@role", (int)user.Role),
-            new SQLiteParameter("@is_active", user.IsActive ? 1 : 0),
-            new SQLiteParameter("@created_at", user.CreatedAt.ToUniversalTime()),
-            new SQLiteParameter("@updated_at", user.UpdatedAt.ToUniversalTime())
+            new SqliteParameter("@username", user.Username),
+            new SqliteParameter("@email", user.Email),
+            new SqliteParameter("@password_hash", user.PasswordHash),
+            new SqliteParameter("@role", (int)user.Role),
+            new SqliteParameter("@is_active", user.IsActive ? 1 : 0),
+            new SqliteParameter("@created_at", user.CreatedAt.ToUniversalTime()),
+            new SqliteParameter("@updated_at", user.UpdatedAt.ToUniversalTime())
         };
 
-        var result = _context.ExecuteScalar(sql, parameters);
-        return Convert.ToInt32(result);
+        _context.ExecuteNonQuery(sql, parameters);
     }
 
     public void Update(User user)
@@ -87,13 +86,13 @@ public class UserRepository : IUserRepository
 
         var parameters = new[]
         {
-            new SQLiteParameter("@email", user.Email),
-            new SQLiteParameter("@password_hash", user.PasswordHash),
-            new SQLiteParameter("@role", (int)user.Role),
-            new SQLiteParameter("@is_active", user.IsActive ? 1 : 0),
-            new SQLiteParameter("@updated_at", user.UpdatedAt.ToUniversalTime()),
-            new SQLiteParameter("@last_login", user.LastLogin?.ToUniversalTime() ?? (object)DBNull.Value),
-            new SQLiteParameter("@id", user.Id)
+            new SqliteParameter("@email", user.Email),
+            new SqliteParameter("@password_hash", user.PasswordHash),
+            new SqliteParameter("@role", (int)user.Role),
+            new SqliteParameter("@is_active", user.IsActive ? 1 : 0),
+            new SqliteParameter("@updated_at", user.UpdatedAt.ToUniversalTime()),
+            new SqliteParameter("@last_login", user.LastLogin?.ToUniversalTime() ?? (object)DBNull.Value),
+            new SqliteParameter("@id", user.Id)
         };
 
         _context.ExecuteNonQuery(sql, parameters);
@@ -136,15 +135,5 @@ public class UserRepository : IUserRepository
     }
 }
 
-/// <summary>
-/// Interface for User repository
-/// </summary>
-public interface IUserRepository
-{
-    User? GetByUsername(string username);
-    User? GetById(int id);
-    int Create(User user);
-    void Update(User user);
-    List<User> GetAll();
-}
+// Note: IUserRepository interface is defined in Business layer; the Data repository implements it.
 

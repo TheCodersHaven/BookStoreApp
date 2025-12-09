@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../BookStoreApp.Models/BookStoreApp.Models.csproj" />
+    <ProjectReference Include="../BookStoreApp.Data/BookStoreApp.Data.csproj" />
   </ItemGroup>
 
   <ItemGroup>

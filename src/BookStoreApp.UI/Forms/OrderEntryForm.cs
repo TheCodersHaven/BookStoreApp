@@ -3,11 +3,16 @@ using BookStoreApp.Business.Services;
 using BookStoreApp.Data.Context;
 using BookStoreApp.Data.Repositories;
 using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
 
 namespace BookStoreApp.UI.Forms;
 
 public partial class OrderEntryForm : Form
 {
+    // Need a lot of work. AI is completely lot here.
+
     private readonly LocalDbContext _dbContext;
     private readonly ProductRepository _productRepository;
     private readonly OrderRepository _orderRepository;
@@ -17,6 +22,7 @@ public partial class OrderEntryForm : Form
 
     private List<OrderItemToAdd> _currentItems = new();
     private decimal _globalProfitTarget = 10m;
+    private bool _uiRebuiltOnce = false;
 
     public OrderEntryForm(
         LocalDbContext dbContext,
@@ -34,7 +40,138 @@ public partial class OrderEntryForm : Form
         _profitService = profitService;
         _orderService = orderService;
         _authService = authService;
+        try
+        {
+            Log("OrderEntry ctor (6-param) building UI");
+            CreateOrderEntryUI();
+            LoadSampleData();
+            Log("OrderEntry ctor UI built");
+
+            this.Shown += (s, e) =>
+            {
+                try
+                {
+                    Log($"OrderEntry Shown - Controls count: {this.Controls.Count}");
+                    foreach (Control c in this.Controls)
+                    {
+                        Log($"Control: Name={c.Name}, Type={c.GetType().Name}, Visible={c.Visible}, Location={c.Location}");
+                        c.Visible = true;
+                        c.BringToFront();
+                    }
+                    // Also ensure any children inside the main panel are visible
+                    var mainPanel = this.Controls.OfType<Panel>().FirstOrDefault(p => p.Dock == DockStyle.Fill);
+                    if (mainPanel != null)
+                    {
+                        try
+                        {
+                            if (!_uiRebuiltOnce && mainPanel.Controls.Cast<Control>().Any(c => !c.Visible))
+                            {
+                                // Rebuild UI on the visible form once if children are unexpectedly hidden
+                                _uiRebuiltOnce = true;
+                                try
+                                {
+                                    this.Controls.Clear();
+                                    CreateOrderEntryUI();
+                                }
+                                catch (Exception ex)
+                                {
+                                    Log("Error rebuilding UI in Shown: " + ex.ToString());
+                                }
+                            }
+                        }
+                        catch { }
+                        foreach (Control child in mainPanel.Controls)
+                        {
+                            try { child.Visible = true; child.Show(); child.BringToFront(); }
+                            catch { }
+                            foreach (Control inner in child.Controls)
+                            {
+                                try { inner.Visible = true; inner.Show(); }
+                                catch { }
+                            }
+                        }
+                    }
+                    this.PerformLayout();
+                    this.Invalidate();
+                    this.Refresh();
+                }
+                catch (Exception ex)
+                {
+                    Log("Error in OrderEntry Shown (6-param): " + ex.ToString());
+                }
+            };
+        }
+        catch (Exception ex)
+        {
+            Log("Error building OrderEntry UI in ctor: " + ex.ToString());
+        }
     }
+
+    public OrderEntryForm(
+        LocalDbContext dbContext,
+        ProductRepository productRepository,
+        OrderRepository orderRepository,
+        ProfitCalculationService profitService,
+        OrderService orderService,
+        AuthenticationService authService,
+        bool buildUiNow = true) : this(dbContext, productRepository, orderRepository, profitService, orderService, authService)
+    {
+        // Optional constructor that builds UI immediately to avoid relying on Load event wiring
+        try
+        {
+            Log("OrderEntryForm ctor start");
+            if (buildUiNow)
+            {
+                CreateOrderEntryUI();
+                LoadSampleData();
+                Log("OrderEntryForm UI built in ctor");
+            }
+
+            // Log controls when shown
+            this.Shown += (s, e) =>
+            {
+                try
+                {
+                    Log($"OrderEntry Shown - Controls count: {this.Controls.Count}");
+                    foreach (Control c in this.Controls)
+                    {
+                        Log($"Control: Name={c.Name}, Type={c.GetType().Name}, Visible={c.Visible}, Location={c.Location}");
+                        c.Visible = true;
+                        c.BringToFront();
+                    }
+                    var mainPanel = this.Controls.OfType<Panel>().FirstOrDefault(p => p.Dock == DockStyle.Fill);
+                    if (mainPanel != null)
+                    {
+                        foreach (Control child in mainPanel.Controls)
+                        {
+                            try { child.Visible = true; child.Show(); child.BringToFront(); }
+                            catch { }
+                            foreach (Control inner in child.Controls)
+                            {
+                                try { inner.Visible = true; inner.Show(); }
+                                catch { }
+                            }
+                        }
+                    }
+                    this.PerformLayout();
+                    this.Invalidate();
+                    this.Refresh();
+                }
+                catch (Exception ex)
+                {
+                    Log("Error in OrderEntry Shown: " + ex.ToString());
+                }
+            };
+
+            Log("OrderEntryForm ctor end");
+        }
+        catch (Exception ex)
+        {
+            Log("OrderEntryForm ctor error: " + ex.ToString());
+        }
+    }
+
+    // InitializeComponent moved to designer partial to allow Visual Studio designer support
 
     private void OrderEntryForm_Load(object sender, EventArgs e)
     {
@@ -42,13 +179,23 @@ public partial class OrderEntryForm : Form
         this.StartPosition = FormStartPosition.CenterScreen;
         this.FormBorderStyle = FormBorderStyle.Sizable;
         this.Size = new Size(1200, 800);
-
-        CreateOrderEntryUI();
-        LoadSampleData();
+        // If UI wasn't built in ctor, build it here
+        if (!this.Controls.OfType<Panel>().Any(p => p.Dock == DockStyle.Fill))
+        {
+            CreateOrderEntryUI();
+            LoadSampleData();
+        }
     }
 
     private void CreateOrderEntryUI()
     {
+        // Guard: if main panel already exists, skip to avoid duplicate UI
+        if (this.Controls.OfType<Panel>().Any(p => p.Dock == DockStyle.Fill))
+        {
+            Log("CreateOrderEntryUI skipped: main panel already present");
+            return;
+        }
+        Log("CreateOrderEntryUI start");
         // Main panel
         var mainPanel = new Panel
         {
@@ -57,6 +204,7 @@ public partial class OrderEntryForm : Form
             BackColor = Color.White
         };
         this.Controls.Add(mainPanel);
+        mainPanel.Name = "mainPanel";
 
         int y = 10;
         const int x = 10;
@@ -76,6 +224,7 @@ public partial class OrderEntryForm : Form
         // Customer Info Section
         var groupCustomer = new GroupBox
         {
+            Name = "groupCustomer",
             Text = "Customer Information",
             Location = new Point(x, y),
             Size = new Size(500, 100),
@@ -110,6 +259,7 @@ public partial class OrderEntryForm : Form
         // ===== PRODUCT SEARCH SECTION =====
         var groupSearch = new GroupBox
         {
+            Name = "groupSearch",
             Text = "Find & Add Book",
             Location = new Point(x, y),
             Size = new Size(1000, 80),
@@ -117,25 +267,56 @@ public partial class OrderEntryForm : Form
         };
         mainPanel.Controls.Add(groupSearch);
 
-        var lblISBN = new Label { Text = "ISBN:", Location = new Point(10, 25), AutoSize = true };
-        var txtISBN = new TextBox 
-        { 
-            Name = "txtISBN",
-            Location = new Point(70, 25), 
-            Width = 200,
-            PlaceholderText = "Enter ISBN or scan barcode"
+        var lblSearchName = new Label { Text = "Name:", Location = new Point(10, 25), AutoSize = true };
+        var txtSearch = new TextBox
+        {
+            Name = "txtSearch",
+            Location = new Point(70, 25),
+            Width = 300,
+            PlaceholderText = "Enter book title, author or keywords"
         };
-        groupSearch.Controls.Add(lblISBN);
-        groupSearch.Controls.Add(txtISBN);
+        groupSearch.Controls.Add(lblSearchName);
+        groupSearch.Controls.Add(txtSearch);
+
+        var lblBarcode = new Label { Text = "ISBN/Barcode:", Location = new Point(380, 25), AutoSize = true };
+        var txtBarcode = new TextBox
+        {
+            Name = "txtBarcode",
+            Location = new Point(470, 25),
+            Width = 200,
+            PlaceholderText = "Scan or enter ISBN"
+        };
+        groupSearch.Controls.Add(lblBarcode);
+        groupSearch.Controls.Add(txtBarcode);
+
+        var btnBarcodeSearch = new Button
+        {
+            Text = "Scan/Find",
+            Location = new Point(680, 22),
+            Width = 70,
+            Height = 25
+        };
+        btnBarcodeSearch.Click += (s, e) => SearchProduct((groupSearch.Controls["txtBarcode"] as TextBox)?.Text ?? string.Empty);
+        groupSearch.Controls.Add(btnBarcodeSearch);
+
+        var lblCategory = new Label { Text = "Category:", Location = new Point(300, 25), AutoSize = true };
+        var cbCategory = new ComboBox { Name = "cbCategory", Location = new Point(370, 22), Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
+        groupSearch.Controls.Add(lblCategory);
+        groupSearch.Controls.Add(cbCategory);
+
+        var lblSub = new Label { Text = "Subcat:", Location = new Point(530, 25), AutoSize = true };
+        var cbSubCategory = new ComboBox { Name = "cbSubCategory", Location = new Point(590, 22), Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
+        groupSearch.Controls.Add(lblSub);
+        groupSearch.Controls.Add(cbSubCategory);
 
         var btnSearch = new Button
         {
             Text = "Search",
-            Location = new Point(280, 25),
+            Location = new Point(760, 22),
             Width = 80,
             Height = 25
         };
-        btnSearch.Click += (s, e) => SearchProduct(txtISBN.Text);
+        btnSearch.Click += (s, e) => DoSearch();
         groupSearch.Controls.Add(btnSearch);
 
         // Product details display
@@ -152,11 +333,23 @@ public partial class OrderEntryForm : Form
         };
         groupSearch.Controls.Add(lblProductInfo);
 
+        // Search results list
+        var lstSearchResults = new ListBox
+        {
+            Name = "lstSearchResults",
+            Location = new Point(10, 80),
+            Size = new Size(960, 80),
+            Visible = true
+        };
+        lstSearchResults.SelectedIndexChanged += (s, e) => OnSearchResultSelected();
+        groupSearch.Controls.Add(lstSearchResults);
+
         y += 100;
 
         // ===== QUANTITY & DISCOUNT SECTION =====
         var groupQtyDisc = new GroupBox
         {
+            Name = "groupQtyDisc",
             Text = "Quantity & Discount",
             Location = new Point(x, y),
             Size = new Size(1000, 120),
@@ -237,6 +430,7 @@ public partial class OrderEntryForm : Form
         // ===== ORDER ITEMS SECTION =====
         var groupItems = new GroupBox
         {
+            Name = "groupItems",
             Text = "Order Items",
             Location = new Point(x, y),
             Size = new Size(1000, 250),
@@ -303,6 +497,7 @@ public partial class OrderEntryForm : Form
         // ===== ORDER ACTIONS SECTION =====
         var groupActions = new GroupBox
         {
+            Name = "groupActions",
             Text = "Complete Order",
             Location = new Point(x, y),
             Size = new Size(1000, 80),
@@ -351,6 +546,56 @@ public partial class OrderEntryForm : Form
         };
         btnExit.Click += (s, e) => this.Close();
         groupActions.Controls.Add(btnExit);
+        Log("CreateOrderEntryUI end - controls added");
+
+        try
+        {
+            Log($"MainPanel child count: {mainPanel.Controls.Count}");
+
+            // Ensure children are visible and on top — defensive fix for runtime where controls appeared hidden
+            foreach (Control c in mainPanel.Controls)
+            {
+                try
+                {
+                    c.Visible = true;
+                    c.Show();
+                    c.BringToFront();
+
+                    // Also ensure nested child controls are visible
+                    foreach (Control inner in c.Controls)
+                    {
+                        try
+                        {
+                            inner.Visible = true;
+                            inner.Show();
+                        }
+                        catch { }
+                    }
+                }
+                catch { }
+                Log($"MainPanel child: Name={c.Name}, Type={c.GetType().Name}, Visible={c.Visible}, Location={c.Location}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log("Error logging mainPanel children: " + ex.ToString());
+        }
+    }
+
+    private void Log(string message)
+    {
+        try
+        {
+            string appdata = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            string dir = Path.Combine(appdata, "BookStoreApp");
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            string logFile = Path.Combine(dir, "ui-debug.log");
+            File.AppendAllText(logFile, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [OrderEntry] {message}{Environment.NewLine}");
+        }
+        catch
+        {
+            // ignore logging errors
+        }
     }
 
     private void LoadSampleData()
@@ -411,9 +656,21 @@ public partial class OrderEntryForm : Form
         // Add sample books to database if they don't exist
         foreach (var book in sampleBooks)
         {
-            if (_productRepository.GetByISBN(book.ISBN) == null)
+            try
             {
-                _productRepository.Create(book);
+                if (_productRepository.GetByISBN(book.ISBN) == null)
+                {
+                    _productRepository.Create(book);
+                    Log($"Inserted sample product: {book.Title} ({book.ISBN})");
+                }
+                else
+                {
+                    Log($"Sample product already exists: {book.Title} ({book.ISBN})");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Error inserting sample product {book.ISBN}: " + ex.ToString());
             }
         }
     }
@@ -443,9 +700,73 @@ public partial class OrderEntryForm : Form
         this.Tag = product;
 
         var info = $"✓ {product.Title} | MRP: ₹{product.MRP:F2} | Stock: {product.StockLevel}";
-        (this.Controls.Find("groupSearch", true)[0] as GroupBox)?.Controls["lblProductInfo"].Text = info;
+        var groupSearch = this.Controls.Find("groupSearch", true).FirstOrDefault() as GroupBox;
+        if (groupSearch != null)
+        {
+            var lbl = groupSearch.Controls["lblProductInfo"] as Label;
+            if (lbl != null) lbl.Text = info;
+        }
 
-        (this.Controls.Find("groupQtyDisc", true)[0] as GroupBox)?.Controls["txtQty"].Focus();
+        var groupQtyDiscForFocus = this.Controls.Find("groupQtyDisc", true).FirstOrDefault() as GroupBox;
+        var txtQtyForFocus = groupQtyDiscForFocus?.Controls["txtQty"] as TextBox;
+        txtQtyForFocus?.Focus();
+    }
+
+    private void DoSearch()
+    {
+        try
+        {
+            var groupSearch = this.Controls.Find("groupSearch", true).FirstOrDefault() as GroupBox;
+            if (groupSearch == null) return;
+
+            var txt = groupSearch.Controls["txtSearch"] as TextBox;
+            var cbCat = groupSearch.Controls["cbCategory"] as ComboBox;
+            var cbSub = groupSearch.Controls["cbSubCategory"] as ComboBox;
+            var lst = groupSearch.Controls["lstSearchResults"] as ListBox;
+
+            var term = txt?.Text?.Trim() ?? string.Empty;
+            var cat = cbCat?.SelectedItem?.ToString();
+            var sub = cbSub?.SelectedItem?.ToString();
+
+            var results = _productRepository.Search(term, cat, sub);
+
+            if (lst != null)
+            {
+                lst.BeginUpdate();
+                lst.Items.Clear();
+                lst.DisplayMember = "Title";
+                foreach (var p in results)
+                    lst.Items.Add(p);
+                lst.EndUpdate();
+            }
+
+            var lbl = groupSearch.Controls["lblProductInfo"] as Label;
+            if (lbl != null)
+            {
+                lbl.Text = results.Count == 0 ? "No products found" : $"{results.Count} results";
+            }
+        }
+        catch (Exception ex)
+        {
+            Log("DoSearch error: " + ex.ToString());
+        }
+    }
+
+    private void OnSearchResultSelected()
+    {
+        var groupSearch = this.Controls.Find("groupSearch", true).FirstOrDefault() as GroupBox;
+        if (groupSearch == null) return;
+        var lst = groupSearch.Controls["lstSearchResults"] as ListBox;
+        if (lst == null) return;
+        if (lst.SelectedItem is Product p)
+        {
+            this.Tag = p;
+            var lbl = groupSearch.Controls["lblProductInfo"] as Label;
+            if (lbl != null) lbl.Text = $"✓ {p.Title} | MRP: ₹{p.MRP:F2} | Stock: {p.StockLevel}";
+            var groupQtyDiscForFocus = this.Controls.Find("groupQtyDisc", true).FirstOrDefault() as GroupBox;
+            var txtQtyForFocus = groupQtyDiscForFocus?.Controls["txtQty"] as TextBox;
+            txtQtyForFocus?.Focus();
+        }
     }
 
     private void UpdateProfitCalculation()
@@ -486,18 +807,18 @@ public partial class OrderEntryForm : Form
                 lblWarning.Text = "⚠️ WARNING: LOSS SALE! Selling below cost price!";
                 lblWarning.ForeColor = Color.Red;
                 lblWarning.Visible = true;
-                groupQtyDisc.BackColor = Color.FromArgb(255, 240, 240);
+                if (groupQtyDisc != null) groupQtyDisc.BackColor = Color.FromArgb(255, 240, 240);
             }
             else if (discountValidation.IsBelowTargetProfit)
             {
                 lblWarning.Text = $"⚠️ Below profit target ({profitCalc.ProfitPercentage:F2}% actual vs {_globalProfitTarget}% target)";
                 lblWarning.ForeColor = Color.Orange;
                 lblWarning.Visible = true;
-                groupQtyDisc.BackColor = Color.FromArgb(255, 250, 200);
+                if (groupQtyDisc != null) groupQtyDisc.BackColor = Color.FromArgb(255, 250, 200);
             }
             else
             {
-                groupQtyDisc.BackColor = Color.White;
+                if (groupQtyDisc != null) groupQtyDisc.BackColor = Color.White;
             }
         }
     }
@@ -553,7 +874,11 @@ public partial class OrderEntryForm : Form
         UpdateOrderTotals();
 
         // Clear form for next item
-        (this.Controls.Find("groupSearch", true)[0] as GroupBox)?.Controls["txtISBN"].Text = "";
+        var groupSearchForClear = this.Controls.Find("groupSearch", true).FirstOrDefault() as GroupBox;
+        var txtSearchToClear = groupSearchForClear?.Controls["txtSearch"] as TextBox;
+        var txtBarcodeToClear = groupSearchForClear?.Controls["txtBarcode"] as TextBox;
+        if (txtSearchToClear != null) txtSearchToClear.Text = "";
+        if (txtBarcodeToClear != null) txtBarcodeToClear.Text = "";
         (groupQtyDisc?.Controls["txtQty"] as TextBox)!.Text = "1";
         (groupQtyDisc?.Controls["txtDiscount"] as TextBox)!.Text = "0";
         this.Tag = null;

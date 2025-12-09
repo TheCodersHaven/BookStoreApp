@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows.Forms;
 using BookStoreApp.Business.Services;
 using BookStoreApp.Models;
+using BookStoreApp.Data.Context;
 
 namespace BookStoreApp.UI.Forms
 {
@@ -35,6 +36,12 @@ namespace BookStoreApp.UI.Forms
             this.Text = "Reports - BookStore POS";
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Size = new System.Drawing.Size(1200, 700);
+        }
+
+        // Minimal InitializeComponent for runtime UI construction
+        private void InitializeComponent()
+        {
+            // Intentionally empty: the UI is built in CreateReportsUI
         }
 
         private void ReportsForm_Load(object sender, EventArgs e)

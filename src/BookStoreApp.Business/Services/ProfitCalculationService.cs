@@ -19,6 +19,11 @@ public class ProfitCalculationService
     }
 
     /// <summary>
+    /// Expose global profit target percent
+    /// </summary>
+    public decimal GlobalProfitTarget => _globalProfitTargetPercent;
+
+    /// <summary>
     /// Calculate profit for a sale
     /// </summary>
     public ProfitCalculation CalculateProfit(

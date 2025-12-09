@@ -1,7 +1,7 @@
 using BookStoreApp.Models;
 using BookStoreApp.Data.Context;
 using System.Data;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 
 namespace BookStoreApp.Data.Repositories;
 
@@ -26,7 +26,7 @@ public class OrderRepository
             FROM orders 
             WHERE id = @id";
 
-        var parameters = new[] { new SQLiteParameter("@id", id) };
+        var parameters = new[] { new SqliteParameter("@id", id) };
 
         using var reader = _context.ExecuteReader(sql, parameters);
         if (reader.Read())
@@ -46,7 +46,7 @@ public class OrderRepository
             FROM orders 
             WHERE order_number = @order_number";
 
-        var parameters = new[] { new SQLiteParameter("@order_number", orderNumber) };
+        var parameters = new[] { new SqliteParameter("@order_number", orderNumber) };
 
         using var reader = _context.ExecuteReader(sql, parameters);
         if (reader.Read())
@@ -67,7 +67,7 @@ public class OrderRepository
             WHERE order_id = @order_id
             ORDER BY created_at";
 
-        var parameters = new[] { new SQLiteParameter("@order_id", orderId) };
+        var parameters = new[] { new SqliteParameter("@order_id", orderId) };
 
         var items = new List<OrderItem>();
         using var reader = _context.ExecuteReader(sql, parameters);
@@ -97,19 +97,19 @@ public class OrderRepository
 
             var orderParams = new[]
             {
-                new SQLiteParameter("@order_number", order.OrderNumber),
-                new SQLiteParameter("@user_id", order.UserId),
-                new SQLiteParameter("@customer_name", order.CustomerName ?? string.Empty),
-                new SQLiteParameter("@customer_phone", order.CustomerPhone ?? string.Empty),
-                new SQLiteParameter("@total_amount", order.TotalAmount),
-                new SQLiteParameter("@actual_profit", order.ActualProfit),
-                new SQLiteParameter("@target_profit", order.TargetProfit),
-                new SQLiteParameter("@average_discount_percent", order.AverageDiscountPercent),
-                new SQLiteParameter("@notes", order.Notes ?? string.Empty),
-                new SQLiteParameter("@sync_status", (int)order.SyncStatus),
-                new SQLiteParameter("@order_date", order.OrderDate.ToUniversalTime()),
-                new SQLiteParameter("@created_at", order.CreatedAt.ToUniversalTime()),
-                new SQLiteParameter("@updated_at", order.UpdatedAt.ToUniversalTime())
+                new SqliteParameter("@order_number", order.OrderNumber),
+                new SqliteParameter("@user_id", order.UserId),
+                new SqliteParameter("@customer_name", order.CustomerName ?? string.Empty),
+                new SqliteParameter("@customer_phone", order.CustomerPhone ?? string.Empty),
+                new SqliteParameter("@total_amount", order.TotalAmount),
+                new SqliteParameter("@actual_profit", order.ActualProfit),
+                new SqliteParameter("@target_profit", order.TargetProfit),
+                new SqliteParameter("@average_discount_percent", order.AverageDiscountPercent),
+                new SqliteParameter("@notes", order.Notes ?? string.Empty),
+                new SqliteParameter("@sync_status", (int)order.SyncStatus),
+                new SqliteParameter("@order_date", order.OrderDate.ToUniversalTime()),
+                new SqliteParameter("@created_at", order.CreatedAt.ToUniversalTime()),
+                new SqliteParameter("@updated_at", order.UpdatedAt.ToUniversalTime())
             };
 
             var result = _context.ExecuteScalar(orderSql, orderParams);
@@ -128,17 +128,17 @@ public class OrderRepository
             {
                 var itemParams = new[]
                 {
-                    new SQLiteParameter("@order_id", orderId),
-                    new SQLiteParameter("@product_id", item.ProductId),
-                    new SQLiteParameter("@quantity", item.Quantity),
-                    new SQLiteParameter("@mrp", item.MRP),
-                    new SQLiteParameter("@selling_price", item.SellingPrice),
-                    new SQLiteParameter("@discount_percent", item.DiscountPercent),
-                    new SQLiteParameter("@line_total", item.LineTotal),
-                    new SQLiteParameter("@profit_line", item.ProfitLine),
-                    new SQLiteParameter("@is_loss_sale", item.IsLossSale ? 1 : 0),
-                    new SQLiteParameter("@is_below_target_profit", item.IsBelowTargetProfit ? 1 : 0),
-                    new SQLiteParameter("@created_at", item.CreatedAt.ToUniversalTime())
+                    new SqliteParameter("@order_id", orderId),
+                    new SqliteParameter("@product_id", item.ProductId),
+                    new SqliteParameter("@quantity", item.Quantity),
+                    new SqliteParameter("@mrp", item.MRP),
+                    new SqliteParameter("@selling_price", item.SellingPrice),
+                    new SqliteParameter("@discount_percent", item.DiscountPercent),
+                    new SqliteParameter("@line_total", item.LineTotal),
+                    new SqliteParameter("@profit_line", item.ProfitLine),
+                    new SqliteParameter("@is_loss_sale", item.IsLossSale ? 1 : 0),
+                    new SqliteParameter("@is_below_target_profit", item.IsBelowTargetProfit ? 1 : 0),
+                    new SqliteParameter("@created_at", item.CreatedAt.ToUniversalTime())
                 };
 
                 _context.ExecuteNonQuery(itemSql, itemParams);
@@ -162,16 +162,16 @@ public class OrderRepository
             FROM orders 
             WHERE order_date >= @start_date AND order_date < @end_date";
 
-        var parameters = new List<SQLiteParameter>
+        var parameters = new List<SqliteParameter>
         {
-            new SQLiteParameter("@start_date", startDate.ToUniversalTime()),
-            new SQLiteParameter("@end_date", endDate.ToUniversalTime())
+            new SqliteParameter("@start_date", startDate.ToUniversalTime()),
+            new SqliteParameter("@end_date", endDate.ToUniversalTime())
         };
 
         if (userId.HasValue)
         {
             sql += " AND user_id = @user_id";
-            parameters.Add(new SQLiteParameter("@user_id", userId.Value));
+            parameters.Add(new SqliteParameter("@user_id", userId.Value));
         }
 
         sql += " ORDER BY order_date DESC";
@@ -196,7 +196,7 @@ public class OrderRepository
             WHERE sync_status = @sync_status
             ORDER BY created_at";
 
-        var parameters = new[] { new SQLiteParameter("@sync_status", (int)SyncStatus.Pending) };
+        var parameters = new[] { new SqliteParameter("@sync_status", (int)SyncStatus.Pending) };
 
         var orders = new List<Order>();
         using var reader = _context.ExecuteReader(sql, parameters);

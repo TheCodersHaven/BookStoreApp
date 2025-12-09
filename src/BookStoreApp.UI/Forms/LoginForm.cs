@@ -2,6 +2,7 @@ using BookStoreApp.Models;
 using BookStoreApp.Business.Services;
 using BookStoreApp.Data.Context;
 using BookStoreApp.Data.Repositories;
+using System.IO;
 
 namespace BookStoreApp.UI.Forms;
 
@@ -14,31 +15,159 @@ public partial class LoginForm : Form
     public LoginForm()
     {
         InitializeComponent();
-        
+
+        Log("LoginForm ctor start");
+
         // Initialize database and services
         _dbContext = new LocalDbContext("./local.db");
         _userRepository = new UserRepository(_dbContext);
         _authService = new AuthenticationService(30);
+
+        Log("After service initialization");
+
+        // Set form properties (in case designer Load isn't wired)
+        this.Text = "BookStore POS - Login";
+        this.StartPosition = FormStartPosition.CenterScreen;
+        this.FormBorderStyle = FormBorderStyle.FixedSingle;
+        this.MaximizeBox = false;
 
         // Initialize database if needed
         if (!_dbContext.IsDatabaseInitialized())
         {
             InitializeDatabase();
         }
+
+        // Build UI at runtime (InitializeComponent is a no-op in this project)
+        CreateLoginUI();
+
+        // Log controls when the form is shown to help diagnose blank UI
+        this.Shown += (s, e) =>
+        {
+            try
+            {
+                Log($"Shown fired - Controls count: {this.Controls.Count}");
+                foreach (Control c in this.Controls)
+                {
+                    Log($"Control: Name={c.Name}, Type={c.GetType().Name}, Visible={c.Visible}, Location={c.Location}");
+                    c.Visible = true;
+                    c.BringToFront();
+                }
+                this.PerformLayout();
+                this.Invalidate();
+                this.Refresh();
+            }
+            catch (Exception ex)
+            {
+                Log("Error in Shown handler: " + ex.ToString());
+            }
+        };
+
+        Log("LoginForm ctor end");
+
+        // Debug: log stored admin user's hash to verify default password
+        try
+        {
+            var adminUser = _userRepository.GetByUsername("admin");
+            if (adminUser != null)
+            {
+                var hash = adminUser.PasswordHash ?? string.Empty;
+                Log($"Stored admin hash (len={hash.Length}): {hash.Substring(0, Math.Min(60, hash.Length))}...");
+
+                // Temporary developer convenience: if the stored hash does not verify
+                // against the expected default password, reset it to a newly generated
+                // bcrypt hash for `Admin@123`. Remove this in production/testing.
+                try
+                {
+                    bool verifies = BCrypt.Net.BCrypt.Verify("Admin@123", hash);
+                    if (!verifies)
+                    {
+                        var newHash = AuthenticationService.HashPassword("Admin@123");
+                        adminUser.PasswordHash = newHash;
+                        adminUser.UpdatedAt = DateTime.UtcNow;
+                        _userRepository.Update(adminUser);
+                        Log("Admin password hash did not verify; reset to known password 'Admin@123'.");
+                    }
+                    else
+                    {
+                        Log("Admin hash verifies for 'Admin@123'.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log("Error verifying/resetting admin hash: " + ex.ToString());
+                }
+            }
+            else
+            {
+                Log("No admin user found in DB");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log("Error reading admin user: " + ex.ToString());
+        }
+    }
+
+    // Minimal InitializeComponent for non-designer forms
+    private void InitializeComponent()
+    {
+        // Intentionally empty - UI controls are built at runtime in CreateLoginUI
     }
 
     private void InitializeDatabase()
     {
         try
         {
-            _dbContext.InitializeDatabase("./config/database-schema.sql");
+            // Find the schema file by searching up from the current directory
+            string? schemaPath = FindSchemaFile("database-schema.sql");
+            if (string.IsNullOrEmpty(schemaPath))
+            {
+                MessageBox.Show("Database schema file not found. Please ensure database-schema.sql is in the config folder.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Application.Exit();
+                return;
+            }
+
+            _dbContext.InitializeDatabase(schemaPath);
+            Log("Database initialized using schema: " + schemaPath);
             MessageBox.Show("Database initialized successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
+            Log("Error initializing database: " + ex.ToString());
             MessageBox.Show($"Error initializing database: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Application.Exit();
         }
+    }
+
+    private string? FindSchemaFile(string fileName)
+    {
+        // Try common locations - check output directory first
+        string[] searchPaths = new[]
+        {
+            // Current directory and nearby
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, fileName),
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config", fileName),
+            Path.Combine(Directory.GetCurrentDirectory(), fileName),
+            Path.Combine(Directory.GetCurrentDirectory(), "config", fileName),
+            
+            // Search up from the output directory towards the project root
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "config", fileName),
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "config", fileName),
+            
+            // Try from environment
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BookStoreApp", fileName)
+        };
+
+        foreach (var path in searchPaths)
+        {
+            var fullPath = Path.GetFullPath(path);
+            if (File.Exists(fullPath))
+            {
+                return fullPath;
+            }
+        }
+
+        return null;
     }
 
     private void LoginForm_Load(object sender, EventArgs e)
@@ -55,6 +184,7 @@ public partial class LoginForm : Form
 
     private void CreateLoginUI()
     {
+        Log("CreateLoginUI start");
         // Username label and textbox
         var lblUsername = new Label
         {
@@ -127,10 +257,12 @@ public partial class LoginForm : Form
         this.Controls.Add(lblStatus);
 
         this.ClientSize = new Size(300, 280);
+        Log("CreateLoginUI end - controls added");
     }
 
     private void BtnLogin_Click(object? sender, EventArgs e)
     {
+        Log("BtnLogin_Click invoked");
         var txtUsername = this.Controls["txtUsername"] as TextBox;
         var txtPassword = this.Controls["txtPassword"] as TextBox;
         var lblStatus = this.Controls["lblStatus"] as Label;
@@ -152,6 +284,7 @@ public partial class LoginForm : Form
         if (result.Success && result.User != null)
         {
             // Login successful - open main form
+            Log("Login success for user: " + result.User.Username);
             lblStatus.Text = "✓ Login successful!";
             lblStatus.ForeColor = Color.Green;
 
@@ -174,10 +307,27 @@ public partial class LoginForm : Form
         }
         else
         {
+            Log("Login failed: " + result.Message);
             lblStatus.Text = $"✗ {result.Message}";
             lblStatus.ForeColor = Color.Red;
             txtPassword.Clear();
             txtPassword.Focus();
+        }
+    }
+
+    private void Log(string message)
+    {
+        try
+        {
+            string appdata = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            string dir = Path.Combine(appdata, "BookStoreApp");
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            string logFile = Path.Combine(dir, "ui-debug.log");
+            File.AppendAllText(logFile, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");
+        }
+        catch
+        {
+            // swallow logging errors to avoid interfering with UI flow
         }
     }
 }

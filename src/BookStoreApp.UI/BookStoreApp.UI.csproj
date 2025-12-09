@@ -15,4 +15,12 @@
     <ProjectReference Include="../BookStoreApp.Data/BookStoreApp.Data.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Copy database schema to output directory -->
+    <Content Include="../../config/database-schema.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>config/database-schema.sql</Link>
+    </Content>
+  </ItemGroup>
+
 </Project>
