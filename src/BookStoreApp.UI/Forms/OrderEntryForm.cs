@@ -262,7 +262,7 @@ public partial class OrderEntryForm : Form
             Name = "groupSearch",
             Text = "Find & Add Book",
             Location = new Point(x, y),
-            Size = new Size(1000, 80),
+            Size = new Size(1000, 300),
             Font = new Font("Segoe UI", 10, FontStyle.Bold)
         };
         mainPanel.Controls.Add(groupSearch);
@@ -270,81 +270,47 @@ public partial class OrderEntryForm : Form
         var lblSearchName = new Label { Text = "Name:", Location = new Point(10, 25), AutoSize = true };
         var txtSearch = new TextBox
         {
-            Name = "txtSearch",
-            Location = new Point(70, 25),
-            Width = 300,
-            PlaceholderText = "Enter book title, author or keywords"
+        Name = "txtSearch",
+ Location = new Point(70, 25),
+ Width = 400,
+   PlaceholderText = "Type to search books by title, author, ISBN..."
         };
-        groupSearch.Controls.Add(lblSearchName);
+   groupSearch.Controls.Add(lblSearchName);
         groupSearch.Controls.Add(txtSearch);
+        txtSearch.TextChanged += (s, e) => FilterBooksGrid();
 
-        var lblBarcode = new Label { Text = "ISBN/Barcode:", Location = new Point(380, 25), AutoSize = true };
-        var txtBarcode = new TextBox
-        {
-            Name = "txtBarcode",
-            Location = new Point(470, 25),
-            Width = 200,
-            PlaceholderText = "Scan or enter ISBN"
-        };
-        groupSearch.Controls.Add(lblBarcode);
-        groupSearch.Controls.Add(txtBarcode);
-
-        var btnBarcodeSearch = new Button
-        {
-            Text = "Scan/Find",
-            Location = new Point(680, 22),
-            Width = 70,
-            Height = 25
-        };
-        btnBarcodeSearch.Click += (s, e) => SearchProduct((groupSearch.Controls["txtBarcode"] as TextBox)?.Text ?? string.Empty);
-        groupSearch.Controls.Add(btnBarcodeSearch);
-
-        var lblCategory = new Label { Text = "Category:", Location = new Point(300, 25), AutoSize = true };
-        var cbCategory = new ComboBox { Name = "cbCategory", Location = new Point(370, 22), Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
-        groupSearch.Controls.Add(lblCategory);
-        groupSearch.Controls.Add(cbCategory);
-
-        var lblSub = new Label { Text = "Subcat:", Location = new Point(530, 25), AutoSize = true };
-        var cbSubCategory = new ComboBox { Name = "cbSubCategory", Location = new Point(590, 22), Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
-        groupSearch.Controls.Add(lblSub);
-        groupSearch.Controls.Add(cbSubCategory);
-
-        var btnSearch = new Button
-        {
-            Text = "Search",
-            Location = new Point(760, 22),
-            Width = 80,
-            Height = 25
-        };
-        btnSearch.Click += (s, e) => DoSearch();
-        groupSearch.Controls.Add(btnSearch);
-
-        // Product details display
-        var lblProductInfo = new Label
-        {
-            Name = "lblProductInfo",
-            Text = "No product selected",
+        // DataGridView for books
+        var grdBooks = new DataGridView
+ {
+   Name = "grdBooks",
             Location = new Point(10, 55),
-            Width = 980,
-            Height = 20,
-            AutoSize = false,
-            ForeColor = Color.DarkGreen,
-            Font = new Font("Segoe UI", 9)
-        };
-        groupSearch.Controls.Add(lblProductInfo);
+            Size = new Size(980, 235),
+            AllowUserToAddRows = false,
+        AllowUserToDeleteRows = false,
+         ReadOnly = true,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            BackgroundColor = Color.White,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+ };
 
-        // Search results list
-        var lstSearchResults = new ListBox
-        {
-            Name = "lstSearchResults",
-            Location = new Point(10, 80),
-            Size = new Size(960, 80),
-            Visible = true
-        };
-        lstSearchResults.SelectedIndexChanged += (s, e) => OnSearchResultSelected();
-        groupSearch.Controls.Add(lstSearchResults);
+        grdBooks.Columns.Add("Id", "ID");
+     grdBooks.Columns.Add("ISBN", "ISBN");
+  grdBooks.Columns.Add("Title", "Title");
+        grdBooks.Columns.Add("Author", "Author");
+        grdBooks.Columns.Add("MRP", "MRP");
+        grdBooks.Columns.Add("Stock", "Stock");
 
-        y += 100;
+        grdBooks.Columns["Id"].Width = 40;
+  grdBooks.Columns["ISBN"].Width = 100;
+        grdBooks.Columns["Title"].Width = 300;
+        grdBooks.Columns["Author"].Width = 180;
+     grdBooks.Columns["MRP"].Width = 80;
+        grdBooks.Columns["Stock"].Width = 60;
+
+        grdBooks.DoubleClick += (s, e) => AddItemFromGrid(grdBooks);
+     groupSearch.Controls.Add(grdBooks);
+
+        y += 320;
 
         // ===== QUANTITY & DISCOUNT SECTION =====
         var groupQtyDisc = new GroupBox
@@ -913,6 +879,160 @@ public partial class OrderEntryForm : Form
             );
         }
     }
+
+    /// <summary>
+    /// Filter books grid with fuzzy matching as user types
+    /// </summary>
+    private void FilterBooksGrid()
+    {
+     try
+        {
+            var groupSearch = this.Controls.Find("groupSearch", true).FirstOrDefault() as GroupBox;
+    if (groupSearch == null) return;
+
+            var txtSearch = groupSearch.Controls["txtSearch"] as TextBox;
+    var grdBooks = groupSearch.Controls["grdBooks"] as DataGridView;
+
+         if (txtSearch == null || grdBooks == null) return;
+
+         string searchTerm = txtSearch.Text?.Trim().ToLower() ?? string.Empty;
+
+            // Clear grid if search is empty
+      if (string.IsNullOrEmpty(searchTerm))
+            {
+       grdBooks.Rows.Clear();
+      return;
+  }
+
+            // Get all products and filter with fuzzy matching
+          var allProducts = _productRepository.GetAll();
+            var filtered = allProducts.Where(p =>
+     FuzzyMatch(p.Title?.ToLower() ?? "", searchTerm) ||
+    FuzzyMatch(p.Author?.ToLower() ?? "", searchTerm) ||
+             FuzzyMatch(p.ISBN?.ToLower() ?? "", searchTerm)
+            ).ToList();
+
+   // Populate grid with filtered results
+     grdBooks.Rows.Clear();
+foreach (var product in filtered)
+   {
+     grdBooks.Rows.Add(
+          product.Id,
+             product.ISBN,
+      product.Title,
+           product.Author,
+       $"৳{product.MRP:F2}",
+    product.StockLevel
+       );
+      }
+     }
+ catch (Exception ex)
+        {
+          Log("FilterBooksGrid error: " + ex.ToString());
+  }
+}
+
+    /// <summary>
+    /// Fuzzy matching algorithm - checks if all characters of search term appear in order
+    /// </summary>
+    private bool FuzzyMatch(string text, string pattern)
+    {
+        int patternIdx = 0;
+      for (int i = 0; i < text.Length && patternIdx < pattern.Length; i++)
+        {
+     if (text[i] == pattern[patternIdx])
+     {
+        patternIdx++;
+            }
+      }
+    return patternIdx == pattern.Length;
+    }
+
+ /// <summary>
+    /// Add item from grid double-click using qty from txtQty
+    /// </summary>
+    private void AddItemFromGrid(DataGridView grdBooks)
+ {
+    try
+        {
+    if (grdBooks.CurrentRow == null) return;
+
+    int productId = int.Parse(grdBooks.CurrentRow.Cells[0].Value?.ToString() ?? "0");
+  if (productId == 0) return;
+
+     var product = _productRepository.GetById(productId);
+         if (product == null)
+     {
+             MessageBox.Show("Product not found", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+     }
+
+            if (product.StockLevel <= 0)
+   {
+     MessageBox.Show("Product out of stock", "No Stock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+  return;
+            }
+
+          // Get quantity from txtQty
+    var groupQtyDisc = this.Controls.Find("groupQtyDisc", true).FirstOrDefault() as GroupBox;
+      if (!int.TryParse((groupQtyDisc?.Controls["txtQty"] as TextBox)?.Text, out int qty) || qty <= 0)
+    {
+          MessageBox.Show("Please enter valid quantity", "Invalid Quantity", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+       return;
+          }
+
+    // Get discount from txtDiscount
+   if (!decimal.TryParse((groupQtyDisc?.Controls["txtDiscount"] as TextBox)?.Text, out decimal discount) || discount < 0)
+            {
+   MessageBox.Show("Please enter valid discount", "Invalid Discount", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+         return;
+            }
+
+ // Validate discount based on role
+      var discountValidation = _profitService.ValidateDiscount(
+                product.MRP,
+    product.PublisherCost,
+        discount,
+             _authService.CurrentRole,
+product.ProfitTarget);
+
+      if (!discountValidation.IsAllowed)
+   {
+   MessageBox.Show(discountValidation.DenialReason ?? "Discount not allowed", "Not Allowed", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+     return;
+}
+
+            // Add to current items
+       var item = new OrderItemToAdd
+            {
+      ProductId = product.Id,
+         Title = product.Title,
+     MRP = product.MRP,
+     Quantity = qty,
+           DiscountPercent = discount
+   };
+
+            _currentItems.Add(item);
+ RefreshItemsGrid();
+            UpdateOrderTotals();
+
+            // Clear search and reset
+          var groupSearch = this.Controls.Find("groupSearch", true).FirstOrDefault() as GroupBox;
+     if (groupSearch != null && groupSearch.Controls.ContainsKey("txtSearch"))
+            {
+        groupSearch.Controls["txtSearch"].Text = "";
+            }
+            (groupQtyDisc?.Controls["txtQty"] as TextBox)!.Text = "1";
+  (groupQtyDisc?.Controls["txtDiscount"] as TextBox)!.Text = "0";
+
+            MessageBox.Show($"✅ {product.Title} added to order (Qty: {qty})", "Added", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+     {
+            Log("AddItemFromGrid error: " + ex.ToString());
+MessageBox.Show($"Error adding item: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+  }
 
     private void UpdateOrderTotals()
     {
